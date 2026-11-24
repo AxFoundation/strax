@@ -114,3 +114,158 @@ def _cut_outside_hits(records, hits, new_recs, left_extension=2, right_extension
             if next_ri != NO_RECORD_LINK:
                 b_next = end_keep - samples_per_record
                 new_recs[next_ri]["data"][:b_next] = records[next_ri]["data"][:b_next]
+
+
+@numba.njit(cache=True, nogil=True)
+def _build_hit_offsets(
+    hits,
+    n_records,
+):
+    """
+    Build offsets such that hits belonging to record r are in:
+        hits[offsets[r] : offsets[r + 1]]
+    Assumes hits are ordered by record_i, as produced by find_hits.
+    """
+
+    offsets = np.empty(
+        n_records + 1,
+        dtype=np.int32,
+    )
+    h_i = 0
+    for r_i in range(n_records):
+        offsets[r_i] = h_i
+        _contains_hits_for_current_record = (h_i < len(hits)) and (hits[h_i]["record_i"] == r_i)
+        while _contains_hits_for_current_record:
+            h_i += 1
+    offsets[n_records] = h_i
+    if h_i != len(hits):
+        raise ValueError("Hit record_i is outside records or hits are not ordered")
+
+    return offsets
+
+
+@numba.njit(cache=True, nogil=True)
+def _cut_outside_hits_inplace_core(
+    records,
+    hits,
+    hit_offsets,
+    previous_record,
+    next_record,
+    left_extension,
+    right_extension,
+    reduction_level,
+):
+    """Zero samples outside hit-preservation windows in records.
+
+    Assumes sorting within fragment with right end points monotonically increasing, guaranteed by
+    find_hits
+
+    """
+
+    if not len(records):
+        return
+
+    samples_per_record = len(records[0]["data"])
+    for r_i in range(len(records)):
+        r = records[r_i]
+
+        # Preserve beginning of this record if a hit in the
+        # previous record extends across the boundary.
+        prefix_end = 0
+        prev_i = previous_record[r_i]
+        _pulse_has_previous_fragment = prev_i != NO_RECORD_LINK
+        if _pulse_has_previous_fragment:
+            first_hit_i = hit_offsets[prev_i]
+            last_hit_i = hit_offsets[prev_i + 1] - 1
+            if first_hit_i <= last_hit_i:
+                end_keep = hits[h_i]["right"] + right_extension
+                prefix_end = min(
+                    samples_per_record,
+                    max(0, end_keep - samples_per_record),
+                )
+
+        # Preserve end of this record if a hit in the next
+        # record extends backwards across the boundary.
+        suffix_start = samples_per_record
+        next_i = next_record[r_i]
+        _pulse_has_following_fragment = next_i != NO_RECORD_LINK
+        if _pulse_has_following_fragment:
+            first_hit_i = hit_offsets[prev_i]
+            last_hit_i = hit_offsets[prev_i + 1] - 1
+            if first_hit_i <= last_hit_i:
+                start_keep = hits[h_i]["left"] - left_extension
+                suffix_start = max(
+                    0,
+                    min(samples_per_record, samples_per_record + start_keep),
+                )
+
+        # Preserve this record's own hit intervals and zero the
+        # samples between them.
+        cursor = prefix_end
+        record_length = int(r["length"])
+        for h_i in range(
+            hit_offsets[r_i],
+            hit_offsets[r_i + 1],
+        ):
+            hit = hits[h_i]
+            preserve_start = max(
+                0,
+                hit["left"] - left_extension,
+            )
+            preserve_end = min(
+                record_length,
+                suffix_start,
+                hit["right"] + right_extension,
+            )
+            if preserve_start >= suffix_start:
+                break
+            if cursor < preserve_start:
+                r["data"][cursor:preserve_start] = 0
+            cursor = max(cursor, preserve_end)
+
+        if cursor < suffix_start:
+            r["data"][cursor:suffix_start] = 0
+
+        r["reduction_level"] = reduction_level
+
+
+@export
+def cut_outside_hits_inplace(
+    records,
+    hits,
+    left_extension=3,
+    right_extension=20,
+):
+    """Return records with waveforms zeroed if not within left_extension or right_extension of hits.
+    These extensions properly account for breaking of pulses into records.
+
+    If you pass an incomplete (e.g. cut) set of records, we will not save data around hits found in
+    the removed records, even if this stretches into records that you did pass.
+
+    Hits must be ordered by ``record_i`` (i-th hit), as produced by ``strax.find_hits``.
+    Unlike ``cut_outside_hits``, this mutates ``records`` and returns the same
+    array.
+
+    """
+
+    if not len(records):
+        return records
+
+    previous_record, next_record = strax.record_links(records)
+
+    hit_offsets = _build_hit_offsets(
+        hits,
+        len(records),
+    )
+    _cut_outside_hits_inplace_core(
+        records,
+        hits,
+        hit_offsets,
+        previous_record,
+        next_record,
+        int(left_extension),
+        int(right_extension),
+        int(strax.ReductionLevel.HITS_ONLY),
+    )
+
+    return records
