@@ -21,29 +21,24 @@ def split_peaks(
 ):
     """Return peaks split according to algorithm, with waveforms summed and widths computed.
 
-    This can also be used for hitlets splitting with the ``local_minimum``
-    splitter. Pass hitlets instead of peaks.
+    This can also be used for hitlets splitting with the ``local_minimum`` splitter. Pass hitlets
+    instead of peaks.
 
-    :param peaks: Original peaks. Sum waveform must have been built
-        and properties must have been computed (if you use them)
-    :param hits: Hits found in records. (or None in case of hitlets
-        splitting.)
+    :param peaks: Original peaks. Sum waveform must have been built and properties must have been
+        computed (if you use them)
+    :param hits: Hits found in records. (or None in case of hitlets splitting.)
     :param records: Records from which peaks were built
-    :param rlinks: strax.record_links for given records
-        (or None in case of hitlets splitting.)
+    :param rlinks: strax.record_links for given records (or None in case of hitlets splitting.)
     :param to_pe: ADC to PE conversion factor array (of n_channels)
     :param algorithm: 'local_minimum' or 'natural_breaks'.
-    :param data_type: 'peaks' or 'hitlets'. Specifies whether to use
-        sum_wavefrom or get_hitlets_data to compute the waveform of
-        the new split peaks/hitlets.
+    :param data_type: 'peaks' or 'hitlets'. Specifies whether to use sum_wavefrom or
+        get_hitlets_data to compute the waveform of the new split peaks/hitlets.
     :param n_top_channels: Number of top array channels.
     :param result_dtype: dtype of the result.
-    :param store_data_top: Boolean which indicates whether to store the top array
-        waveform in the peak.
+    :param store_data_top: Boolean which indicates whether to store the top array waveform in the
+        peak.
     :param store_data_start: Boolean which indicates whether to store the first samples of the
-        waveform in the peak.
-
-    Any other options are passed to the algorithm.
+        waveform in the peak. Any other options are passed to the algorithm.
 
     """
     splitter = dict(local_minimum=LocalMinimumSplitter, natural_breaks=NaturalBreaksSplitter)[
