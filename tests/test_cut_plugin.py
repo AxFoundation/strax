@@ -23,7 +23,7 @@ def get_some_array(disjoint=True):
             x["length"] = [x[1] - x[0] for x in bs]
             x["dt"] = 1
         else:
-            x["endtime"] = x["time"] + ([x[1] - x[0] for x in bs]) * dt
+            x["endtime"] = x["time"] + [x[1] - x[0] for x in bs] * dt
         return x
 
     # Randomly input either of full_dt_dtype or full_time_dtype

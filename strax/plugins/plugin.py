@@ -408,8 +408,9 @@ class Plugin:
         raise RuntimeError("source_finished called on a regular plugin")
 
     def _fetch_chunk(self, d, iters, check_end_not_before=None):
-        """Add a chunk of the datatype d to the input buffer. Return True if this succeeded, False
-        if the source is exhausted.
+        """Add a chunk of the datatype d to the input buffer.
+
+        Return True if this succeeded, False if the source is exhausted.
 
         :param d: data type to fetch
         :param iters: iterators that produce data
@@ -610,8 +611,7 @@ class Plugin:
         got = strax.remove_titles_from_dtype(x.dtype)
         if got != expect:
             raise strax.PluginGaveWrongOutput(
-                f"Plugin {pname} did not deliver "
-                f"data type {d} as promised.\n"
+                f"Plugin {pname} did not deliver "  f"data type {d} as promised.\n"
                 f"Promised: {expect}\n"
                 f"Delivered: {got}."
             )

@@ -228,13 +228,9 @@ class TestURLConfig(unittest.TestCase):
         self.assertEqual(p.test_config, "666")
 
     def test_take_nested(self):
-        self.st.set_config(
-            {
-                "test_config": (
-                    'take://json://{"a":{"aa":0,"ab":1},"b":{"ba":2,"bb":3}}?take=b&take=ba'
-                )
-            }
-        )
+        self.st.set_config({
+            "test_config": 'take://json://{"a":{"aa":0,"ab":1},"b":{"ba":2,"bb":3}}?take=b&take=ba'
+        })
         p = self.get_plugin()
         self.assertEqual(p.test_config, 2)
 

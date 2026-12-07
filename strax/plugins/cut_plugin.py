@@ -84,15 +84,13 @@ class CutList(MergeOnlyPlugin):
 
     def infer_dtype(self):
         dtype = super().infer_dtype()
-        dtype += [
+        dtype += [(
             (
-                (
-                    f"Boolean AND of all cuts in {self.accumulated_cuts_string}",
-                    self.accumulated_cuts_string,
-                ),
-                bool,
-            )
-        ]
+                f"Boolean AND of all cuts in {self.accumulated_cuts_string}",
+                self.accumulated_cuts_string,
+            ),
+            bool,
+        )]
         return dtype
 
     def compute(self, **kwargs):
